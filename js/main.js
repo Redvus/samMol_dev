@@ -45,8 +45,9 @@ function createApp() {
 
     // Форма
     app.register(
-        "form",
+        "formRetail",
         new FormRetail({
+            formSelector: '#formRetail',
             maxBooks: 5,
             coffeeBreakDefaultTime: '15:00',  // можно изменить
         }),
@@ -54,7 +55,7 @@ function createApp() {
 
     // Feedback
     app.register(
-        "form",
+        "formFeedback",
         new FormRetail({
             formSelector: '#formFeedback'
         }),

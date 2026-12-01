@@ -892,46 +892,169 @@ export default class FormRetail {
     }
 }
 
-// В FormRetail.js или отдельном скрипте
-document.addEventListener('formit:error', function(e) {
-    const form = document.getElementById('formRetail');
-    if (!form) return;
+// ============================================
+// 🔥 ОБРАБОТКА ФОРМ FORMIT — сообщения + прокрутка
+// ============================================
 
-    // 🔥 Для каждого поля с ошибкой — добавляем is-invalid
-    const errorSpans = form.querySelectorAll('[data-formit-error]');
+(function() {
+    'use strict';
 
-    errorSpans.forEach(span => {
-        const fieldName = span.dataset.formitError;
-        const errorText = span.textContent.trim();
+    // Показываем блок принудительно
+    function forceShow(block, message) {
+        if (!block) return;
+        if (message) block.textContent = message;
+        block.style.display = 'block';
+        block.classList.remove('d-none', 'hidden');
+        block.removeAttribute('hidden');
+    }
 
-        if (!errorText) return;
+    function forceHide(block) {
+        if (!block) return;
+        block.style.display = 'none';
+    }
 
-        // Находим поле по имени
-        let input = form.querySelector(`[name="${fieldName}"]`);
+    function isVisible(el) {
+        if (!el || el.hidden) return false;
+        const s = window.getComputedStyle(el);
+        return s.display !== 'none' && s.visibility !== 'hidden' && !el.classList.contains('d-none');
+    }
 
-        // Если поле — массив (book_author[], tech_tv[] и т.д.)
-        if (!input) {
-            input = form.querySelector(`[name="${fieldName}[]"]`);
+    function scrollToBlock(el) {
+        if (!el) return;
+
+        // Прокрутка (учитываем возможный fixed-хедер)
+        const rect = el.getBoundingClientRect();
+        const top = window.scrollY + rect.top - 100;
+        window.scrollTo({ top, behavior: 'smooth' });
+
+        // Подсветка
+        // el.style.transition = 'box-shadow 0.3s ease';
+        // el.style.boxShadow = '0 0 0 4px rgba(220, 53, 69, 0.35)';
+        // setTimeout(() => {
+        //     el.style.boxShadow = '';
+        //     setTimeout(() => { el.style.transition = ''; }, 400);
+        // }, 1500);
+    }
+
+    function setupForm(form) {
+        if (form._retailSetup) return;
+        form._retailSetup = true;
+
+        const errorBlock = form.querySelector('[data-formit-validation-error-message]');
+        const successBlock = form.querySelector('[data-formit-success-message]');
+
+        // Наблюдение за блоками — на случай если FormIt.Ajax покажет их сам
+        function watch(block) {
+            if (!block) return;
+            let wasVisible = false;
+
+            const check = () => {
+                const visible = isVisible(block) && block.textContent.trim().length > 0;
+                if (visible && !wasVisible) scrollToBlock(block);
+                wasVisible = visible;
+            };
+
+            new MutationObserver(check).observe(block, {
+                attributes: true,
+                attributeFilter: ['style', 'class', 'hidden'],
+                childList: true,
+                characterData: true,
+                subtree: true
+            });
+
+            // Страховка от jQuery-анимаций
+            const interval = setInterval(check, 250);
+            form._retailIntervals = form._retailIntervals || [];
+            form._retailIntervals.push(interval);
         }
 
-        if (input) {
-            input.classList.add('is-invalid');
-        }
-    });
-});
+        watch(errorBlock);
+        watch(successBlock);
 
-// 🔥 При вводе — убираем ошибку
-document.addEventListener('input', function(e) {
+        // Ошибка
+        document.addEventListener('formit:error', (e) => {
+            const target = e.target;
+            if (target && target !== form && !form.contains(target)) return;
+
+            const msg = e.detail?.message
+                || e.detail?.validationErrorMessage
+                || 'Проверьте правильность заполнения полей';
+
+            forceShow(errorBlock, msg);
+            forceHide(successBlock);
+
+            form.querySelectorAll('[data-formit-error]').forEach(span => {
+                const name = span.dataset.formitError;
+                if (!span.textContent.trim()) return;
+                const input = form.querySelector(`[name="${name}"]`)
+                    || form.querySelector(`[name="${name}[]"]`);
+                if (input) input.classList.add('is-invalid');
+            });
+
+            setTimeout(() => scrollToBlock(errorBlock), 50);
+        });
+
+        // Успех
+        document.addEventListener('formit:success', (e) => {
+            const target = e.target;
+            if (target && target !== form && !form.contains(target)) return;
+
+            const msg = e.detail?.message
+                || e.detail?.successMessage
+                || 'Заявка успешно отправлена!';
+
+            forceShow(successBlock, msg);
+            forceHide(errorBlock);
+
+            form.querySelectorAll('.is-invalid').forEach(el => el.classList.remove('is-invalid'));
+            form.querySelectorAll('[data-formit-error]').forEach(el => el.textContent = '');
+
+            setTimeout(() => scrollToBlock(successBlock), 50);
+        });
+
+        // Начало отправки
+        document.addEventListener('formit:beforeSubmit', (e) => {
+            const target = e.target;
+            if (target && target !== form && !form.contains(target)) return;
+            forceHide(errorBlock);
+            forceHide(successBlock);
+        });
+
+        form.addEventListener('submit', () => {
+            forceHide(errorBlock);
+            forceHide(successBlock);
+        });
+    }
+
+    function initAll() {
+        document.querySelectorAll('form[data-formit-ajax="true"]').forEach(setupForm);
+    }
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', initAll);
+    } else {
+        initAll();
+    }
+
+    new MutationObserver((mutations) => {
+        mutations.forEach(m => {
+            m.addedNodes.forEach(node => {
+                if (node.nodeType !== 1) return;
+                if (node.matches?.('form[data-formit-ajax="true"]')) setupForm(node);
+                node.querySelectorAll?.('form[data-formit-ajax="true"]').forEach(setupForm);
+            });
+        });
+    }).observe(document.body, { childList: true, subtree: true });
+})();
+
+// Убираем is-invalid при вводе
+document.addEventListener('input', (e) => {
     const input = e.target;
-
-    if (input.classList.contains('is-invalid')) {
-        input.classList.remove('is-invalid');
-
-        // Скрываем сообщение об ошибке
-        const field = input.closest('.field');
-        if (field) {
-            const errorSpan = field.querySelector('[data-formit-error]');
-            if (errorSpan) errorSpan.textContent = '';
-        }
+    if (!input.classList?.contains('is-invalid')) return;
+    input.classList.remove('is-invalid');
+    const field = input.closest('.field');
+    if (field) {
+        const errSpan = field.querySelector('[data-formit-error]');
+        if (errSpan) errSpan.textContent = '';
     }
 });
