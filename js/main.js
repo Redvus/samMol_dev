@@ -19,6 +19,9 @@ import Preloader from './components/Preloader.js';
 import ImageModal from './components/ImageModal.js';
 import CookieNotice from "./components/CookieNotice.js";
 
+import GarlandController from "./components/GarlandController.js";
+import SnowfallController from "./components/SnowfallController.js";
+
 // ============================================
 // СОЗДАНИЕ ПРИЛОЖЕНИЯ
 // ============================================
@@ -35,13 +38,13 @@ function createApp() {
     });
 
     // Хедер
-    app.register(
-        "header",
-        new HeaderController({
-            scrollThreshold: 50,
-            debounceDelay: 15,
-        }),
-    );
+    // app.register(
+    //     "header",
+    //     new HeaderController({
+    //         scrollThreshold: 50,
+    //         debounceDelay: 15,
+    //     }),
+    // );
 
     // Форма
     app.register(
@@ -148,6 +151,71 @@ function createApp() {
     app.register(
         "cookieNotice",
         new CookieNotice(),
+    );
+
+    // New Year
+    app.register(
+        "garland",
+        new GarlandController({
+            containerSelector: '#garlandContainer',
+            // melodyButtonSelector: '#playMelodyBtn',
+            minBulbs: 7,
+            maxBulbs: 25,
+            bulbWidth: 60,
+            minGap: 24,
+            soundEnabled: true,
+            topRandom: true,
+            debug: true,
+            melodyEnabled: true,
+            melodyButtonPosition: 'none',   // 'left' | 'right' | 'none'
+            melodyButtonText: '🎵 Ёлочка',
+            melodyBeatDuration: 0.3,          // 120 BPM; 0.4 — быстрее, 0.6 — медленнее
+        }),
+    );
+
+    app.register(
+        "snowfall",
+        new SnowfallController({
+            count: 150,
+            minSize: 5,
+            maxSize: 15,
+            opacity: 0.85,
+            fadeTop: 80,
+            fadeBottom: 300,
+
+            // 🌬️ Ветер
+            windEnabled: true,
+            windMin: 0.2,
+            windMax: 1.8,
+            windChangeInterval: 4000,
+            windSmoothness: 0.015,
+
+            // 🎄 Подсветка
+            garlandEnabled: true,
+            garlandSelector: '.garland__bulb',
+            garlandRadius: 120,
+            garlandIntensity: 0.8,
+
+            // 📱 Адаптив
+            mobileBreakpoint: 768,
+            mobileCountFactor: 0.5,
+
+            // 🏔️ Сугроб
+            driftEnabled: true,
+            driftMaxHeight: 60,
+            driftGrowSpeed: 0.04,
+            driftMelting: 0.005,         // 0 = не тает никогда
+            driftWaves: 24,
+            driftColor: 'rgba(255,255,255,0.9)',
+
+            // 🖱️ Курсор
+            cursorEnabled: true,
+            cursorRadius: 100,
+            cursorForce: 6,
+
+            respectReducedMotion: true,
+            debug: true,
+        }),
     );
 
     initMobile(app);
